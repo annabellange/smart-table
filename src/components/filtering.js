@@ -1,33 +1,31 @@
-import { createComparison, defaultRules } from "../lib/compare.js";
+export function initFiltering(elements) {
+  const updateIndexes = (elements, indexes) => {
+    Object.keys(indexes).forEach((elementName) => {
+      const select = elements[elementName];
+      if (!select) return;
 
-// @todo: #4.3 - настроить компаратор
-const compare = createComparison(defaultRules);
-
-export function initFiltering(elements, indexes) {
-  // @todo: #4.1 - заполнить выпадающие списки опциями
-  Object.keys(indexes).forEach((elementName) => {
-    if (elements[elementName]) {
+      select.innerHTML = '<option value="">Все</option>';
       indexes[elementName].forEach((name) => {
-        const option = document.createElement("option");
-        option.value = name;
-        option.textContent = name;
-        elements[elementName].append(option);
+        const el = document.createElement("option");
+        el.textContent = name;
+        el.value = name;
+        select.append(el);
       });
-    }
-  });
-
-  return (data, state, action) => {
-    // @todo: #4.2 - обработать очистку поля
-    if (action && action.name === "clear") {
-      const parent = action.parentElement;
-      const input = parent.querySelector("input");
-      if (input) {
-        input.value = "";
-        state[input.dataset.field] = "";
-      }
-    }
-
-    // @todo: #4.5 - отфильтровать данные используя компаратор
-    return data.filter((row) => compare(row, state));
+    });
   };
+
+  const applyFiltering = (query, state, action) => {
+    const filter = {};
+    Object.keys(elements).forEach((key) => {
+      const el = elements[key];
+      if (el && el.value) {
+        filter[el.name] = el.value;
+      }
+    });
+
+    return Object.assign({}, query, filter);
+  };
+
+  return { updateIndexes, applyFiltering };
 }
+
