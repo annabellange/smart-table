@@ -4,63 +4,56 @@ export const initPagination = (
   { pages, fromRow, toRow, totalRows },
   createPage,
 ) => {
-  let pageCount;
-  let pageTemplate = null;
+  const pageTemplate = pages.firstElementChild.cloneNode(true);
+  pages.firstElementChild.remove();
 
-  if (pages && pages.firstElementChild) {
-    pageTemplate = pages.firstElementChild.cloneNode(true);
-    pages.firstElementChild.remove();
-  }
+  let pageCount;
 
   const applyPagination = (query, state, action) => {
-    let page = state.page;
     const limit = state.rowsPerPage;
+    let page = state.page;
 
-    let actionName = "";
     if (action) {
-      actionName =
-        action.name ||
-        action.getAttribute("name") ||
-        action.dataset.action ||
-        "";
+      switch (action.name) {
+        case "prev":
+          page = Math.max(1, page - 1);
+          break;
+        case "next":
+          page = Math.min(pageCount, page + 1);
+          break;
+        case "first":
+          page = 1;
+          break;
+        case "last":
+          page = pageCount;
+          break;
+      }
     }
 
-    switch (actionName) {
-      case "prev":
-        page = Math.max(1, page - 1);
-        break;
-      case "next":
-        page = Math.min(pageCount || 1, page + 1);
-        break;
-      case "first":
-        page = 1;
-        break;
-      case "last":
-        page = pageCount;
-        break;
-    }
-
-    return Object.assign({}, query, { limit, page });
+    return Object.assign({}, query, {
+      limit,
+      page,
+    });
   };
 
   const updatePagination = (total, { page, limit }) => {
     pageCount = Math.ceil(total / limit);
 
     const visiblePages = getPages(page, pageCount, 5);
-    if (pages && pageTemplate) {
-      pages.replaceChildren(
-        ...visiblePages.map((pageNumber) => {
-          const el = pageTemplate.cloneNode(true);
-          return createPage(el, pageNumber, pageNumber === page);
-        }),
-      );
-    }
+    pages.replaceChildren(
+      ...visiblePages.map((pageNumber) => {
+        const el = pageTemplate.cloneNode(true);
+        return createPage(el, pageNumber, pageNumber === page);
+      }),
+    );
 
-    if (fromRow) fromRow.textContent = Math.min((page - 1) * limit + 1, total);
-    if (toRow) toRow.textContent = Math.min(page * limit, total);
-    if (totalRows) totalRows.textContent = total;
+    fromRow.textContent = total === 0 ? 0 : (page - 1) * limit + 1;
+    toRow.textContent = Math.min(page * limit, total);
+    totalRows.textContent = total;
   };
 
-  return { applyPagination, updatePagination };
+  return {
+    updatePagination,
+    applyPagination,
+  };
 };
-

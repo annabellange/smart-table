@@ -1,92 +1,58 @@
-import { cloneTemplate } from "../lib/utils.js";
+import {cloneTemplate} from "../lib/utils.js";
 
+/**
+ * Инициализирует таблицу и вызывает коллбэк при любых изменениях и нажатиях на кнопки
+ *
+ * @param {Object} settings
+ * @param {(action: HTMLButtonElement | undefined) => void} onAction
+ * @returns {{container: Node, elements: *, render: render}}
+ */
 export function initTable(settings, onAction) {
-  const pagination = { elements: {} };
-  const { tableTemplate, rowTemplate, before, after } = settings;
-  const root = cloneTemplate(tableTemplate);
+    const {tableTemplate, rowTemplate, before, after} = settings;
+    const root = cloneTemplate(tableTemplate);
 
-  [...before].reverse().forEach((subName) => {
-    const templateElement = settings[subName];
-    if (!templateElement) return;
-    const content = templateElement.content
-      ? templateElement.content
-      : templateElement;
-    const cloned = cloneTemplate(content);
-    root[subName] = cloned;
-    if (cloned && cloned.container) {
-      root.container.prepend(cloned.container);
-    }
+    // @todo: #1.2 —  вывести дополнительные шаблоны до и после таблицы
+    before.reverse().forEach((subName) => {
+    // перебираем нужный массив идентификаторов
+    root[subName] = cloneTemplate(subName); // клонируем и получаем объект, сохраняем в таблице
+    root.container.prepend(root[subName].container); // добавляем к таблице после (append) или до (prepend)
   });
-
   after.forEach((subName) => {
-    const templateElement = settings[subName];
-    if (templateElement) {
-      const content = templateElement.content
-        ? templateElement.content
-        : templateElement;
-      cloneTemplate(content);
-    }
+    // перебираем нужный массив идентификаторов
+    root[subName] = cloneTemplate(subName); // клонируем и получаем объект, сохраняем в таблице
+    root.container.append(root[subName].container); // добавляем к таблице после (append) или до (prepend)
+  });
+    // @todo: #1.3 —  обработать события и вызвать onAction()
+
+    root.container.addEventListener("change", onAction);
+  root.container.addEventListener("reset", () => {
+    setTimeout(onAction);
+  });
+  root.container.addEventListener("submit", (e) => {
+    e.preventDefault();
+    onAction(e.submitter);
   });
 
-  const formElement = root.container.querySelector("form");
-  root.elements = {
-    rows: root.container.querySelector('[data-name="rows"]'),
-  };
-
-  if (formElement) {
-    formElement.addEventListener("change", (e) => onAction());
-    formElement.addEventListener("reset", (e) =>
-      setTimeout(() => onAction(), 0),
-    );
-    formElement.addEventListener("submit", (e) => {
-      e.preventDefault();
-      onAction(e.submitter);
-    });
-  }
-
-  const render = (data) => {
-    const dataArray = Array.isArray(data) ? data : [];
-    const nextRows = dataArray.map((item) => {
+    const render = (data) => {
+    // @todo: #1.1 — преобразовать данные в массив строк на основе шаблона rowTemplate
+    const nextRows = data.map((item) => {
       const row = cloneTemplate(rowTemplate);
-      const map = {
-        date: "date",
-        customer: "customer_id",
-        seller: "seller_id",
-        total: "total_amount",
-        id: "receipt_id",
-      };
-
-      Object.keys(row.elements).forEach((key) => {
+      Object.keys(item).forEach((key) => {
         if (row.elements[key]) {
-          const apiField = map[key] || key;
-          let value = item[apiField];
-
-          if (key === "seller" && window.globalIndexes?.sellers?.[value]) {
-            value = window.globalIndexes.sellers[value];
+          if (
+            row.elements[key].tagName === "INPUT" ||
+            row.elements[key].tagName === "SELECT"
+          ) {
+            row.elements[key].value = item[key];
+          } else {
+            row.elements[key].textContent = item[key];
           }
-          if (key === "customer" && window.globalIndexes?.customers?.[value]) {
-            value = window.globalIndexes.customers[value];
-          }
-          if (value === undefined) {
-            value = item[key];
-          }
-
-          row.elements[key].textContent = value ?? "";
         }
       });
       return row.container;
     });
-
-    if (root.elements.rows) {
-      root.elements.rows.innerHTML = "";
-      nextRows.forEach((row) => root.elements.rows.appendChild(row));
-    }
+    root.elements.rows.replaceChildren(...nextRows);
   };
 
-  return {
-    ...root,
-    pagination,
-    render,
-  };
+  return { ...root, render };
 }
-

@@ -1,33 +1,31 @@
-import { sortMap } from "../lib/sort.js"; 
+import { sortMap } from "../lib/sort.js";
 
 export function initSorting(columns) {
- 
   return (query, state, action) => {
     let field = null;
     let order = null;
 
-    if (action && action.name === 'sort') {
+    if (action && action.name === "sort") {
+      action.dataset.value = sortMap[action.dataset.value];
+      field = action.dataset.field;
+      order = action.dataset.value;
 
-      const sortButton = action.target;
-      const currentState = sortButton.dataset.value || 'none';
-      const nextState = sortMap[currentState];
-      
-      sortButton.dataset.value = nextState;
-      field = sortButton.dataset.field;
-      order = nextState === 'none' ? null : nextState;
+      columns.forEach((column) => {
+        if (column.dataset.field !== action.dataset.field) {
+          column.dataset.value = "none";
+        }
+      });
     } else {
-    
-      const allButtons = document.querySelectorAll('button[data-field]');
-      const activeButton = Array.from(allButtons).find(btn => btn.dataset.value !== 'none' && btn.dataset.value !== '');
-      
-      if (activeButton) {
-        field = activeButton.dataset.field;
-        order = activeButton.dataset.value;
-      }
+      columns.forEach((column) => {
+        if (column.dataset.value !== "none") {
+          field = column.dataset.field;
+          order = column.dataset.value;
+        }
+      });
     }
 
-    const sort = (field && order) ? `${field}:${order}` : null;
+    const sort = field && order !== "none" ? `${field}:${order}` : null;
 
-    return sort ? Object.assign({}, query, { _sort: field, _order: order }) : query;
+    return sort ? Object.assign({}, query, { sort }) : query;
   };
 }

@@ -1,69 +1,69 @@
+import { makeIndex } from "./lib/utils.js";
+
 const BASE_URL = "https://webinars.webdev.education-services.ru/sp7-api";
 
-let sellers;
-let customers;
-let lastQuery;
-let lastResult;
+export function initData(sourceData) {
+  let sellers = {};
+  let customers = {};
+  let lastResult;
+  let lastQuery;
 
-// Добавим проверку внутри mapRecords
-const mapRecords = (data) => {
-  // Если sellers или customers еще не загрузились, возвращаем как есть
-  if (!sellers || !customers) return data;
+  const mapRecords = (data) =>
+    data.map((item) => ({
+      id: item.receipt_id,
+      date: item.date,
+      seller: sellers[item.seller_id] || "Unknown",
+      customer: customers[item.customer_id] || "Unknown",
+      total: item.total_amount,
+    }));
 
-  return data.map((item) => ({
-    id: item.receipt_id,
-    date: item.date,
-    seller: sellers[item.seller_id],
-    customer: customers[item.customer_id],
-    total: item.total_amount,
-  }));
-};
+  const getIndexes = async () => {
+    if (Object.keys(sellers).length === 0) {
+      const [s, c] = await Promise.all([
+        fetch(BASE_URL + "/sellers").then((res) => res.json()),
+        fetch(BASE_URL + "/customers").then((res) => res.json()),
+      ]);
 
-const getIndexes = async () => {
-  if (sellers && customers) return { sellers, customers };
-
-  const [sRes, cRes] = await Promise.all([
-    fetch(`${BASE_URL}/sellers`),
-    fetch(`${BASE_URL}/customers`),
-  ]);
-
-  sellers = await sRes.json();
-  customers = await cRes.json();
-
-  return { sellers, customers };
-};
-
-const getRecords = async (query = {}, isUpdated = false) => {
-  const apiQuery = { ...query };
-
-  if (apiQuery.totalFrom) {
-    apiQuery.total_gte = apiQuery.totalFrom;
-    delete apiQuery.totalFrom;
-  }
-  if (apiQuery.totalTo) {
-    apiQuery.total_lte = apiQuery.totalTo;
-    delete apiQuery.totalTo;
-  }
-
-  const qs = new URLSearchParams(apiQuery);
-  const nextQuery = qs.toString();
-
-  if (lastQuery === nextQuery && !isUpdated) return lastResult;
-
-  const response = await fetch(`${BASE_URL}/records?${nextQuery}`);
-  const records = await response.json();
-
-  lastQuery = nextQuery;
-
-  const dataToMap = Array.isArray(records) ? records : records.items || [];
-
-  lastResult = {
-    total: records.total || dataToMap.length,
-    items: mapRecords(dataToMap),
+      sellers = s;
+      customers = c;
+    }
+    return { sellers, customers };
   };
 
-  return lastResult;
-};
+  const getRecords = async (query = {}, isUpdated = false) => {
+    const cleanQuery = {};
+    for (const key in query) {
+      if (key === "rowsPerPage" || key === "total") continue;
+      if (
+        query[key] !== undefined &&
+        query[key] !== "" &&
+        query[key] !== null
+      ) {
+        cleanQuery[key] = query[key];
+      }
+    }
 
-export const api = { getIndexes, getRecords };
+    const qs = new URLSearchParams(cleanQuery);
+    const nextQuery = qs.toString();
 
+    if (lastQuery === nextQuery && !isUpdated) {
+      return lastResult;
+    }
+
+    const response = await fetch(BASE_URL + "/records?" + nextQuery);
+    const records = await response.json();
+
+    lastQuery = nextQuery;
+    lastResult = {
+      total: records.total || 0,
+      items: mapRecords(records.items || []),
+    };
+
+    return lastResult;
+  };
+
+  return {
+    getIndexes,
+    getRecords,
+  };
+}

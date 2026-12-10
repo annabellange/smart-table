@@ -1,31 +1,40 @@
 export function initFiltering(elements) {
   const updateIndexes = (elements, indexes) => {
     Object.keys(indexes).forEach((elementName) => {
-      const select = elements[elementName];
-      if (!select) return;
-
-      select.innerHTML = '<option value="">Все</option>';
-      indexes[elementName].forEach((name) => {
-        const el = document.createElement("option");
-        el.textContent = name;
-        el.value = name;
-        select.append(el);
-      });
+      if (elements[elementName]) {
+        Object.values(indexes[elementName]).forEach((name) => {
+          const el = document.createElement("option");
+          el.textContent = name;
+          el.value = name;
+          elements[elementName].append(el);
+        });
+      } else {
+        console.warn(`Элемент с ключом '${elementName}' не найден в фильтрах`);
+      }
     });
   };
 
   const applyFiltering = (query, state, action) => {
+    if (action?.name === "clear") {
+      Object.keys(elements).forEach((key) => (elements[key].value = ""));
+      return {
+        ...query,
+        searchByCustomer: "",
+        searchBySeller: "",
+      };
+    }
     const filter = {};
     Object.keys(elements).forEach((key) => {
-      const el = elements[key];
-      if (el && el.value) {
-        filter[el.name] = el.value;
+      if (elements[key].value) {
+        filter[key] = elements[key].value;
       }
     });
 
-    return Object.assign({}, query, filter);
+    return { ...query, ...filter };
   };
 
-  return { updateIndexes, applyFiltering };
+  return {
+    updateIndexes,
+    applyFiltering,
+  };
 }
-
