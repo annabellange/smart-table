@@ -15,22 +15,26 @@ export function initFiltering(elements) {
   };
 
   const applyFiltering = (query, state, action) => {
-    if (action?.name === "clear") {
-      Object.keys(elements).forEach((key) => (elements[key].value = ""));
-      return {
-        ...query,
-        searchByCustomer: "",
-        searchBySeller: "",
-      };
+  
+    if (action && action.name === 'clear') {
+      const input = action.parentElement.querySelector('input');
+      if (input) {
+        input.value = '';
+      }
+      state[action.dataset.field] = '';
     }
+
     const filter = {};
     Object.keys(elements).forEach((key) => {
-      if (elements[key].value) {
-        filter[key] = elements[key].value;
+      const el = elements[key];
+
+      if (el && ['INPUT', 'SELECT'].includes(el.tagName) && el.value) {
+    
+        filter[`filter[${el.name}]`] = el.value;
       }
     });
 
-    return { ...query, ...filter };
+    return Object.keys(filter).length ? { ...query, ...filter } : query;
   };
 
   return {
